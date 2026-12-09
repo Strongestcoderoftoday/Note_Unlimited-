@@ -61,6 +61,7 @@
         </div>
         <div class="tool-sep"></div>
         <label class="size-wrap" title="Brush size"><span>Size</span><input class="size-range" id="brushSize" type="range" min="1" max="24" value="4"><span class="size-num" id="sizeNum">4</span></label>
+        <label class="size-wrap opacity-wrap" title="Độ đậm của bút vẽ"><span>Đậm</span><input class="size-range" id="inkOpacity" type="range" min="10" max="100" step="5" value="100"><span class="size-num" id="opacityNum">100%</span></label>
       </div>
       <div class="bottom-bar">
         <button class="icon-btn" id="zoomOut" title="Zoom out">−</button><span class="zoom-label" id="zoomLabel">100%</span><button class="icon-btn" id="zoomIn" title="Zoom in">＋</button>
@@ -78,7 +79,7 @@
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const svgNS='http://www.w3.org/2000/svg', htmlNS='http://www.w3.org/1999/xhtml';
 const DB_NAME='blankspace-infinite-whiteboard', DB_VERSION=1, STORE='boards';
-let db=null, boards=[], activeId=null, activeTool='select', color='#20242c', brush=4;
+let db=null, boards=[], activeId=null, activeTool='select', color='#20242c', brush=4, inkOpacity=100;
 let tx=0,ty=0,zoom=1,viewW=0,viewH=0,spaceDown=false,mode=null,activePointer=null,strokeDraft=null,gesture=null,selectedId=null;
 let history=[],historyIndex=-1,saveTimer=null,modalResolve=null,dirty=false;
 const svg=$('#canvasSvg'),camera=$('#camera'),art=$('#art'),workspace=$('#workspace');
@@ -136,7 +137,7 @@ function pointerDown(e){if(e.button!==undefined&&e.button!==0&&e.button!==1)retu
    e.preventDefault();startPan(e);return;
  }
  if(activeTool==='eraser'){e.preventDefault();mode='erase';activePointer=e.pointerId;strokeDraft={changed:false};if(eraseAt(p))strokeDraft.changed=true;svg.setPointerCapture?.(e.pointerId);return;}
- if(activeTool==='pen'||activeTool==='highlighter'){e.preventDefault();mode='draw';activePointer=e.pointerId;const el={id:uid(),type:'stroke',points:[[p.x,p.y]],color,width:brush/(zoom||1),opacity:activeTool==='highlighter'?.28:1};activeBoard().elements.push(el);strokeDraft=el;renderArt();svg.setPointerCapture?.(e.pointerId);return;}
+ if(activeTool==='pen'||activeTool==='highlighter'){e.preventDefault();mode='draw';activePointer=e.pointerId;const el={id:uid(),type:'stroke',points:[[p.x,p.y]],color,width:brush/(zoom||1),opacity:activeTool==='highlighter'?.28:inkOpacity/100};activeBoard().elements.push(el);strokeDraft=el;renderArt();svg.setPointerCapture?.(e.pointerId);return;}
 }
 const pointers=new Map();let pinchStart=null;
 function beginPinch(){const pts=[...pointers.values()];if(pts.length<2)return;if(mode==='draw'||mode==='move'||(mode==='erase'&&strokeDraft?.changed))pushHistory();strokeDraft=null;mode='pinch';const r=workspace.getBoundingClientRect(),midX=(pts[0].x+pts[1].x)/2-r.left,midY=(pts[0].y+pts[1].y)/2-r.top;pinchStart={distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),zoom,tx,ty,midX,midY,worldX:(midX-tx)/zoom,worldY:(midY-ty)/zoom};}
@@ -158,6 +159,7 @@ function wire(){
  $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;$('#backupBtn').onclick=exportBackup;$('#importBtn').onclick=()=>$('#importFile').click();$('#importFile').onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0]);};
  $('#zoomIn').onclick=()=>setZoom(zoom*1.2);$('#zoomOut').onclick=()=>setZoom(zoom/1.2);$('#fitBtn').onclick=fitContent;
  $('#brushSize').oninput=e=>{$('#sizeNum').textContent=e.target.value;brush=Number(e.target.value);};
+ $('#inkOpacity').oninput=e=>{inkOpacity=Number(e.target.value);$('#opacityNum').textContent=inkOpacity+'%';};
  $$('.tool-btn[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$$('.swatch').forEach(b=>b.onclick=()=>setColor(b.dataset.color));$('#customColor').oninput=e=>setColor(e.target.value);
  svg.addEventListener('pointerdown',pointerDown);svg.addEventListener('pointermove',pointerMove);svg.addEventListener('pointerup',pointerUp);svg.addEventListener('pointercancel',pointerUp);svg.addEventListener('wheel',wheel,{passive:false});
  $('#menuToggle').onclick=()=>{$('#sidebar').classList.add('open');$('#mobileOverlay').classList.add('show');};$('#mobileOverlay').onclick=closeSidebar;
