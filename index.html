@@ -131,7 +131,7 @@ function pointHitsTextGlyph(el,x,y){
  if(!range||!el.contains(range.startContainer)||range.startContainer.nodeType!==Node.TEXT_NODE)return false;
  const node=range.startContainer,offset=range.startOffset;
  for(const index of [offset,offset-1]){
-   if(index<0||index>=node.textContent.length||/\\s/.test(node.textContent[index]))continue;
+   if(index<0||index>=node.textContent.length||/\s/.test(node.textContent[index]))continue;
    try{const charRange=document.createRange();charRange.setStart(node,index);charRange.setEnd(node,index+1);const rect=charRange.getBoundingClientRect();if(rect.width>0&&x>=rect.left-1&&x<=rect.right+1&&y>=rect.top-1&&y<=rect.bottom+1)return true;}catch(_e){}
  }
  return false;
