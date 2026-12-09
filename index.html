@@ -125,12 +125,24 @@ function pointDistanceToSegment(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+d
 function eraseAt(p){const els=activeBoard().elements;const threshold=(brush*2+8)/zoom;let changed=false;for(let i=els.length-1;i>=0;i--){const e=els[i];if(e.type!=='stroke')continue;let hit=false;for(let j=0;j<e.points.length;j++){if(j===0){if(Math.hypot(p.x-e.points[j][0],p.y-e.points[j][1])<threshold)hit=true;}else if(pointDistanceToSegment(p,e.points[j-1],e.points[j])<threshold)hit=true;if(hit)break;}if(hit){els.splice(i,1);changed=true;}}if(changed)renderArt();return changed;}
 function addText(p){const el={id:uid(),type:'text',x:p.x,y:p.y,w:340,h:210,text:'',color,fontSize:22};activeBoard().elements.push(el);renderArt();const div=art.querySelector(`[data-id="${el.id}"].note-text`);if(div){div.focus();}selectedId=el.id;$('#emptyHint').style.display='none';pushHistory();}
 function startPan(e){mode='pan';activePointer=e.pointerId;workspace.classList.add('panning');gesture={x:e.clientX,y:e.clientY,tx,ty};}
+function pointHitsTextGlyph(el,x,y){
+ let range=null;
+ try{if(document.caretRangeFromPoint)range=document.caretRangeFromPoint(x,y);else if(document.caretPositionFromPoint){const pos=document.caretPositionFromPoint(x,y);if(pos){range=document.createRange();range.setStart(pos.offsetNode,pos.offset);range.collapse(true);}}}catch(_e){}
+ if(!range||!el.contains(range.startContainer)||range.startContainer.nodeType!==Node.TEXT_NODE)return false;
+ const node=range.startContainer,offset=range.startOffset;
+ for(const index of [offset,offset-1]){
+   if(index<0||index>=node.textContent.length||/\\s/.test(node.textContent[index]))continue;
+   try{const charRange=document.createRange();charRange.setStart(node,index);charRange.setEnd(node,index+1);const rect=charRange.getBoundingClientRect();if(rect.width>0&&x>=rect.left-1&&x<=rect.right+1&&y>=rect.top-1&&y<=rect.bottom+1)return true;}catch(_e){}
+ }
+ return false;
+}
 function pointerDown(e){if(e.button!==undefined&&e.button!==0&&e.button!==1)return;
  if(e.pointerType==='touch')pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pointers.size>=2){beginPinch();return;}
  const target=e.target;const textEl=target.closest?.('.note-text');
  const p=screenToWorld(e.clientX,e.clientY);
- if(textEl&&activeTool==='select'&&!e.altKey&&e.button===0){
+ if(textEl&&(activeTool==='select'||activeTool==='text')&&!e.altKey&&e.button===0){
+   if(pointHitsTextGlyph(textEl,e.clientX,e.clientY))return;
    e.preventDefault();const el=activeBoard().elements.find(x=>x.id===textEl.dataset.id);if(!el)return;
    selectedId=el.id;mode='pendingText';activePointer=e.pointerId;gesture={x:p.x,y:p.y,original:clone(el),id:el.id,startClientX:e.clientX,startClientY:e.clientY};
    svg.setPointerCapture?.(e.pointerId);return;
