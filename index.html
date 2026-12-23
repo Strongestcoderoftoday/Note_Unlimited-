@@ -70,7 +70,7 @@
         <label class="size-wrap" title="Màu chữ"><span>Màu</span><input class="color-input" id="textColor" type="color" value="#20242c" aria-label="Màu chữ"></label>
         <div class="tool-sep"></div>
         <label class="size-wrap" title="Chiều rộng khung text"><span>Rộng</span><input class="size-range" id="textWidth" type="range" min="120" max="900" step="10" value="340"><span class="size-num" id="textWidthNum">340</span></label>
-        <label class="size-wrap" title="Chiều cao khung text"><span>Cao</span><input class="size-range" id="textHeight" type="range" min="70" max="700" step="10" value="210"><span class="size-num" id="textHeightNum">210</span></label>
+        <span class="size-wrap" title="Khung text tự xuống dòng và tự tăng chiều cao"><span>Auto height</span></span>
       </div>
       <div class="bottom-bar">
         <button class="icon-btn" id="zoomOut" title="Zoom out">−</button><span class="zoom-label" id="zoomLabel">100%</span><button class="icon-btn" id="zoomIn" title="Zoom in">＋</button>
@@ -91,7 +91,7 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const svgNS='http://www.w3.org/2000/svg', htmlNS='http://www.w3.org/1999/xhtml';
 const DB_NAME='blankspace-infinite-whiteboard', DB_VERSION=1, STORE='boards';
 let db=null, boards=[], activeId=null, activeTool='select', color='#20242c', brush=4, inkOpacity=100;
-let textColor='#20242c', textSize=22, textBoxWidth=340, textBoxHeight=210;
+let textColor='#20242c', textSize=22, textBoxWidth=340, textBoxHeight=42;
 let tx=0,ty=0,zoom=1,viewW=0,viewH=0,spaceDown=false,mode=null,activePointer=null,strokeDraft=null,gesture=null,selectedId=null;
 let history=[],historyIndex=-1,saveTimer=null,modalResolve=null,dirty=false;
 const svg=$('#canvasSvg'),camera=$('#camera'),art=$('#art'),workspace=$('#workspace');
@@ -129,8 +129,16 @@ function renderImageSelection(el){
 }
 function imageAtPoint(point){const elements=activeBoard()?.elements||[];for(let i=elements.length-1;i>=0;i--){const el=elements[i];if(el.type==='image'&&point.x>=el.x&&point.x<=el.x+el.w&&point.y>=el.y&&point.y<=el.y+el.h)return el;}return null;}
 function deleteSelectedImage(){const board=activeBoard();if(!board)return;const index=board.elements.findIndex(el=>el.id===selectedId&&el.type==='image');if(index<0)return;board.elements.splice(index,1);selectedId=null;renderArt();pushHistory();}
+function fitTextHeight(el,div,fo){
+ const measured=Math.max(42,Math.ceil(div.scrollHeight||div.getBoundingClientRect().height||42));
+ const changed=Math.abs((Number(el.h)||0)-measured)>1;
+ if(changed)el.h=measured;
+ fo.setAttribute('height',String(measured));
+ return changed;
+}
 function renderArt(){
  art.replaceChildren();const b=activeBoard();if(!b)return;
+ let textHeightChanged=false;
  for(const el of b.elements||[]){
   if(el.type==='stroke'){
    const p=document.createElementNS(svgNS,'path');p.dataset.id=el.id;p.setAttribute('d',pointsToPath(el.points));p.setAttribute('fill','none');p.setAttribute('stroke',el.color);p.setAttribute('stroke-width',el.width);p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');p.setAttribute('opacity',el.opacity??1);p.setAttribute('vector-effect','none');p.style.pointerEvents='stroke';art.append(p);
@@ -138,19 +146,20 @@ function renderArt(){
    if(!String(el.src||'').startsWith('data:image/'))continue;
    const img=document.createElementNS(svgNS,'image');img.dataset.id=el.id;img.setAttribute('x',el.x);img.setAttribute('y',el.y);img.setAttribute('width',el.w);img.setAttribute('height',el.h);img.setAttribute('href',el.src);img.setAttribute('preserveAspectRatio','xMidYMid meet');img.setAttribute('draggable','false');img.setAttribute('aria-label',el.name||'Canvas image');img.style.cursor='grab';img.style.pointerEvents='all';img.style.userSelect='none';img.addEventListener('dragstart',event=>event.preventDefault());art.append(img);
   }else if(el.type==='text'){
-   const fo=document.createElementNS(svgNS,'foreignObject');fo.dataset.id=el.id;fo.setAttribute('x',el.x);fo.setAttribute('y',el.y);fo.setAttribute('width',el.w||330);fo.setAttribute('height',el.h||220);
+   const fo=document.createElementNS(svgNS,'foreignObject');fo.dataset.id=el.id;fo.setAttribute('x',el.x);fo.setAttribute('y',el.y);fo.setAttribute('width',el.w||330);fo.setAttribute('height',Math.max(42,Number(el.h)||42));
    const div=document.createElementNS(htmlNS,'div');div.setAttribute('xmlns',htmlNS);div.className='note-text';div.contentEditable='true';div.spellcheck=false;div.dataset.id=el.id;div.textContent=el.text||'';
-   div.style.cssText='width:100%;height:100%;min-height:38px;padding:5px 7px;outline:0;border:1px solid transparent;border-radius:5px;background:transparent;color:'+(el.color||'#20242c')+';font:'+(el.fontSize||22)+'px/1.45 ui-sans-serif,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;cursor:grab;';
+   div.style.cssText='display:block;box-sizing:border-box;width:100%;height:auto;min-height:42px;max-height:none;padding:5px 7px;outline:0;border:1px solid transparent;border-radius:5px;background:transparent;color:'+(el.color||'#20242c')+';font:'+(el.fontSize||22)+'px/1.45 ui-sans-serif,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;overflow:visible;cursor:grab;';
    div.addEventListener('focus',()=>{selectedId=el.id;div.style.borderColor='#8ea5c4';div.style.background='#ffffffb8';div.style.cursor='text';renderImageSelection(null);syncTextControls();});
-   div.addEventListener('input',()=>{el.text=div.innerText.replace(/\r/g,'');requestSave();$('#emptyHint').style.display='none';});
+   div.addEventListener('input',()=>{el.text=div.innerText.replace(/\r/g,'');fitTextHeight(el,div,fo);requestSave();$('#emptyHint').style.display='none';});
    div.addEventListener('blur',()=>{div.style.borderColor='transparent';div.style.background='transparent';div.style.cursor='grab';pushHistory();});
    div.addEventListener('keydown',e=>{if(e.key==='Escape'){div.blur();}e.stopPropagation();});
    div.addEventListener('paste',e=>{e.preventDefault();const text=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,text);});
-   fo.append(div);art.append(fo);
+   fo.append(div);art.append(fo);if(fitTextHeight(el,div,fo))textHeightChanged=true;
   }
  }
  const selectedImage=(b.elements||[]).find(el=>el.id===selectedId&&el.type==='image');renderImageSelection(selectedImage||null);
  $('#emptyHint').style.display=(b.elements||[]).length?'none':'block';
+ if(textHeightChanged)requestSave();
 }
 async function imageFileToData(file){
  let source=null,bitmap=null,objectUrl=null;
@@ -193,7 +202,7 @@ function closeModal(value){$('#modalBackdrop').classList.remove('open');const cb
 function closeSidebar(){$('#sidebar').classList.remove('open');$('#mobileOverlay').classList.remove('show');}
 function pointDistanceToSegment(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;if(!l)return Math.hypot(p.x-a[0],p.y-a[1]);const t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.y-a[1])*dy)/l));return Math.hypot(p.x-(a[0]+t*dx),p.y-(a[1]+t*dy));}
 function eraseAt(p){const els=activeBoard().elements;const threshold=(brush*2+8)/zoom;let changed=false;for(let i=els.length-1;i>=0;i--){const e=els[i];if(e.type!=='stroke')continue;let hit=false;for(let j=0;j<e.points.length;j++){if(j===0){if(Math.hypot(p.x-e.points[j][0],p.y-e.points[j][1])<threshold)hit=true;}else if(pointDistanceToSegment(p,e.points[j-1],e.points[j])<threshold)hit=true;if(hit)break;}if(hit){els.splice(i,1);changed=true;}}if(changed)renderArt();return changed;}
-function addText(p){const el={id:uid(),type:'text',x:p.x,y:p.y,w:textBoxWidth,h:textBoxHeight,text:'',color:textColor,fontSize:textSize};activeBoard().elements.push(el);renderArt();selectedId=el.id;syncTextControls();const div=art.querySelector(`[data-id="${el.id}"].note-text`);if(div){div.focus();}$('#emptyHint').style.display='none';pushHistory();}
+function addText(p){const el={id:uid(),type:'text',x:p.x,y:p.y,w:textBoxWidth,h:42,text:'',color:textColor,fontSize:textSize};activeBoard().elements.push(el);renderArt();selectedId=el.id;syncTextControls();const div=art.querySelector(`[data-id="${el.id}"].note-text`);if(div){div.focus();}$('#emptyHint').style.display='none';pushHistory();}
 function startPan(e){mode='pan';activePointer=e.pointerId;workspace.classList.add('panning');gesture={x:e.clientX,y:e.clientY,tx,ty};}
 function pointHitsTextGlyph(el,x,y){
  let range=null;
@@ -254,11 +263,10 @@ function renameActive(){const b=activeBoard();if(!b)return;openModal('Rename boa
 function syncTextControls(){
  const el=activeBoard()?.elements?.find(x=>x.id===selectedId&&x.type==='text');
  const size=el?.fontSize||textSize, ink=el?.color||textColor;
- const width=el?.w||textBoxWidth, height=el?.h||textBoxHeight;
+ const width=el?.w||textBoxWidth;
  $('#textSize').value=String(size);$('#textSizeNum').textContent=String(size);
  $('#textColor').value=ink;
  $('#textWidth').value=String(width);$('#textWidthNum').textContent=String(width);
- $('#textHeight').value=String(height);$('#textHeightNum').textContent=String(height);
 }
 function updateTextControl(field,value,commit=false){
  const el=activeBoard()?.elements?.find(x=>x.id===selectedId&&x.type==='text');
@@ -267,9 +275,9 @@ function updateTextControl(field,value,commit=false){
  else if(field==='w')textBoxWidth=Number(value);
  else if(field==='h')textBoxHeight=Number(value);
  if(el){
-   if(field==='fontSize'){el.fontSize=Number(value);const div=art.querySelector('.note-text[data-id="'+el.id+'"]');if(div)div.style.fontSize=el.fontSize+'px';}
+   if(field==='fontSize'){el.fontSize=Number(value);const div=art.querySelector('.note-text[data-id="'+el.id+'"]');const fo=art.querySelector('foreignObject[data-id="'+el.id+'"]');if(div){div.style.fontSize=el.fontSize+'px';if(fo)fitTextHeight(el,div,fo);}}
    else if(field==='color'){el.color=value;const div=art.querySelector('.note-text[data-id="'+el.id+'"]');if(div)div.style.color=value;}
-   else if(field==='w'||field==='h'){el[field]=Number(value);const fo=art.querySelector('foreignObject[data-id="'+el.id+'"]');if(fo)fo.setAttribute(field==='w'?'width':'height',String(el[field]));}
+   else if(field==='w'){el.w=Number(value);const fo=art.querySelector('foreignObject[data-id="'+el.id+'"]');const div=art.querySelector('.note-text[data-id="'+el.id+'"]');if(fo){fo.setAttribute('width',String(el.w));if(div)fitTextHeight(el,div,fo);}}
    if(commit)pushHistory();else requestSave();
  }
  syncTextControls();
@@ -292,7 +300,7 @@ function wire(){
  $('#brushSize').oninput=e=>{$('#sizeNum').textContent=e.target.value;brush=Number(e.target.value);};
  $('#inkOpacity').oninput=e=>{inkOpacity=Number(e.target.value);$('#opacityNum').textContent=inkOpacity+'%';};
  const bindTextRange=(id,field)=>{const input=$('#'+id);input.oninput=e=>updateTextControl(field,e.target.value,false);input.onchange=e=>updateTextControl(field,e.target.value,true);};
- bindTextRange('textSize','fontSize');bindTextRange('textWidth','w');bindTextRange('textHeight','h');
+ bindTextRange('textSize','fontSize');bindTextRange('textWidth','w');
  $('#textColor').oninput=e=>updateTextControl('color',e.target.value,false);
  $('#textColor').onchange=e=>updateTextControl('color',e.target.value,true);
  $$('.tool-btn[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$$('.swatch').forEach(b=>b.onclick=()=>setColor(b.dataset.color));$('#customColor').oninput=e=>setColor(e.target.value);
