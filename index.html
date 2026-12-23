@@ -168,10 +168,10 @@ function appendMarkdown(parent,source,depth=0){
   for(const [token,tag] of MARKDOWN_PAIRS){
    if(!source.startsWith(token,i))continue;
    if(token.length===1&&source.startsWith(token+token,i))continue;
-   if((token==='_'||token==='~'||token==='^')&&i>0&&/[A-Za-z0-9]/.test(source[i-1]))continue;
+   if(token==='_'&&i>0&&/[A-Za-z0-9]/.test(source[i-1]))continue;
    const close=findMarkdownClosing(source,token,i+token.length);
    if(close<0||close===i+token.length)continue;
-   if((token==='_'||token==='~'||token==='^')&&/[A-Za-z0-9]/.test(source[close+token.length]||''))continue;
+   if(token==='_'&&/[A-Za-z0-9]/.test(source[close+token.length]||''))continue;
    const node=document.createElement(tag),inner=source.slice(i+token.length,close);
    if(tag==='code')node.textContent=inner;else appendMarkdown(node,inner,depth+1);
    flush();parent.append(node);i=close+token.length;matched=true;break;
