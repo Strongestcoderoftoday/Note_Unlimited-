@@ -150,7 +150,7 @@ function findMarkdownClosing(source,token,start){
 }
 function decodeSpecialEntity(entity){
  const named={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:'\u00a0',copy:'©',reg:'®',trade:'™',euro:'€',pound:'£',yen:'¥',cent:'¢',deg:'°',plusmn:'±',times:'×',divide:'÷',ne:'≠',le:'≤',ge:'≥',infin:'∞',pi:'π',alpha:'α',beta:'β',gamma:'γ',Delta:'Δ',lambda:'λ',mu:'μ',sigma:'σ',omega:'ω',sum:'∑',prod:'∏',int:'∫',radic:'√',part:'∂',nabla:'∇',micro:'µ',middot:'·',bull:'•',hellip:'…',mdash:'—',ndash:'–',laquo:'«',raquo:'»',lsquo:'‘',rsquo:'’',ldquo:'“',rdquo:'”',rarr:'→',larr:'←',uarr:'↑',darr:'↓',harr:'↔',rArr:'⇒',lArr:'⇐',crarr:'↵',check:'✓',cross:'✕',there4:'∴',asymp:'≈',equiv:'≡',sup2:'²',sup3:'³',frac12:'½'};
- if(entity[0]==='#'){let value;try{value=entity[1].toLowerCase()==='x'?parseInt(entity.slice(2),16):parseInt(entity.slice(1),10);if(Number.isInteger(value)&&value>0&&value<=0x10ffff&&!(value>=0xd800&&value<=0xdfff))return String.fromCodePoint(value);}catch(_e){}return '&'+entity+';';}
+ if(entity[0]==='#'){let value;try{value=entity.slice(1,2).toLowerCase()==='x'?parseInt(entity.slice(2),16):parseInt(entity.slice(1),10);if(Number.isInteger(value)&&value>0&&value<=0x10ffff&&!(value>=0xd800&&value<=0xdfff))return String.fromCodePoint(value);}catch(_e){}return '&'+entity+';';}
  return Object.prototype.hasOwnProperty.call(named,entity)?named[entity]:'&'+entity+';';
 }
 function appendMarkdown(parent,source,depth=0){
